@@ -279,6 +279,13 @@ python srt_extractor.py batch ./audio_files ./srt_files \
   --workers 5 \
   --backend volcengine
 
+# 使用uv运行批量转换并输出TXT字幕
+uv run python srt_extractor.py batch ./mp3 ./srt_files \
+  --auto-language \
+  --workers 4 \
+  --backend volcengine \
+  --output-format txt
+
 # 处理时显示详细信息
 python srt_extractor.py -v batch ./input ./output --auto-language
 
@@ -288,6 +295,54 @@ python srt_extractor.py batch ./audio ./output --overwrite
 # 静默处理（无进度显示）
 python srt_extractor.py batch ./audio ./output --quiet
 ```
+
+### 文稿清洗示例
+
+使用内置清洗脚本将 SRT 或 TXT 转为可读的 Markdown：
+
+```bash
+# 读取转写脚本并输出为 Markdown
+python srt_cleaner.py ./srt_files/sample.srt \
+  --output ./srt_files/sample_clean.md
+
+# 指定自定义模型或 API 入口（例如 DeepSeek）
+python srt_cleaner.py ./srt_files/sample.txt \
+  --model deepseek-chat \
+  --base-url https://api.deepseek.com \
+  --reasoning-effort minimal
+
+# 批量清洗整个目录，输出到指定文件夹
+python srt_cleaner.py ./srt_files \
+  --output ./clean_markdown \
+  --max-workers 6
+
+# 长文本可设置自动切分策略
+python srt_cleaner.py "./srt_files/说书人歌词里唱的是哪本书？.txt" \
+  --max-chunk-tokens 1400 \
+  --chunk-overlap 100 \
+  --max-output-tokens 900 \
+  --continuations 2
+```
+
+`srt_cleaner.py` 会优先从 `.env` 中读取所需的 AI 环境变量，支持以下键：
+
+```bash
+CLEANER_API_KEY=your_api_key          # 必填，DeepSeek/OpenAI 或兼容服务的密钥
+CLEANER_MODEL=deepseek-chat           # 可选，可改为 openai/其他兼容模型
+CLEANER_BASE_URL=https://api.deepseek.com      # 可选，可改为 OPENAI_BASE_URL 等
+CLEANER_REASONING_EFFORT=minimal      # 可选，可设为 minimal/medium/high
+CLEANER_MAX_WORKERS=6                 # 可选，批量清洗时的最大并发数
+CLEANER_MAX_CHUNK_TOKENS=1500         # 可选，触发切分的最大近似token数
+CLEANER_CHUNK_OVERLAP=80              # 可选，相邻片段保留的上下文token数
+CLEANER_MAX_OUTPUT_TOKENS=700         # 可选，每个片段允许的最大输出token数
+CLEANER_CONTINUATIONS=2               # 可选，如触发长度截断，追加“继续输出”的最大次数
+```
+
+切分参数说明：
+- `--max-chunk-tokens` 仅指“输入片段”的近似 token 上限；模型输出长度由 `--max-output-tokens` 单独控制。
+- 实际 token 统计为近似值（中文以单字估算、英文以单词估算），建议预留裕量。
+
+输出会自动以 Markdown 格式保存到新文件，不会覆盖原始的 SRT/TXT。
 
 **批量处理特色功能：**
 - 📁 **自动扫描**: 递归扫描文件夹中的所有音频文件
